@@ -1,0 +1,18 @@
+FROM node:24-alpine AS base_img
+WORKDIR /app
+COPY . /app
+
+FROM base_img AS base_pnpm_img
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+RUN corepack enable
+RUN corepack enable pnpm
+
+FROM base_pnpm_img
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+
+CMD ["pnpm", "run", "migrate"]
+
+# Build: docker build -f MigrateDockerfile -t xpld/rso-kalma-job-db-migrate:latest .
+# Push: docker push xpld/rso-kalma-job-db-migrate:latest
+# Run: docker run --name job-db-migrate --env-file ./.env -d xpld/rso-kalma-job-db-migrate:latest

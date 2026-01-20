@@ -1,0 +1,74 @@
+replicaCount: 2
+
+image:
+  repository: xpld/rso-kalma-svc-backend
+  tag: latest
+  pullPolicy: Always
+  #pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 3000
+
+config:
+  PORT: "3000"
+  NODE_ENV: "development"
+
+secrets:
+  AUTH_HOST: auth.kube.local
+  AUTH_MANAGER_PAT: supersecret
+  AUTH_ORG_ID: "000"
+  AUTH_PROJ_ID: "000"
+  MINIO_HOST: minio.kube.local
+  MINIO_ACCESS_KEY: console-svcacct
+  MINIO_SECRET_KEY: secret
+  MINIO_BUCKET: uploads
+  DB_HOST: main-db-rw.database.svc.cluster.local
+  DB_PORT: 5432
+  DB_USER: db_user
+  DB_PASSWORD: secret
+  DB_NAME: main
+  NATS_HOST: nats.events.svc.cluster.local:4222
+  NATS_USERNAME: admin
+  NATS_PASSWORD: secret
+  LAMBDA_IMG_RESIZE_HOST: http://img-resize.lambda.svc.cluster.local
+  existingSecret: backend-secret
+
+# kubectl get svc -n ingress-nginx ### ingress-nginx-controller             NodePort
+# this is for zitadel because it has only one domain and minio for signed urls
+overrideHosts:
+  ingressIP: 10.107.71.204
+
+ingress:
+  enabled: true
+  annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+  className: nginx
+  host: api.kube.local
+  path: /
+  pathType: Prefix
+
+  tls:
+    enabled: true
+    secretName: kalma-mlir-backend-tls
+    clusterIssuer: cluster-ca-issuer
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 250m
+    memory: 256Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 70
+#
+# kubectl create namespace backend --dry-run=client -o yaml | kubectl apply -f -
+# helm install kalma-mlir-backend ../apps/kalma-mlir-backend/helm -n backend
+
+### ssh into pod: kubectl exec -it kalma-mlir-backend-6d797c5c95-r7rd4 -n backend -- sh
